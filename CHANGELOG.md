@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v3.2.0 (Unreleased)
+## v3.2.0 (2026-12-18)
 * Migrate project from jazzband to django-commons
 * Bump supported django versions
 * Fix regression in packaging where tests were not being included.
@@ -8,6 +8,8 @@
 * Reserve options beyond Python integer conversion limits #326
 * Implement ssl_require parameter mapping for various database backends (#288)
 * Keep string-typed options as strings (#324)
+* Add custom exception types (#312)
+* Update classifiers to support python 3.15.
 
 ## v3.1.1 (2026-02-16)
 * Use ruff for formatting and checking
