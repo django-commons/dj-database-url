@@ -24,6 +24,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check code formatting
+        run: uv run ruff format --check
+
       - name: Run mypy
         run: uv run mypy dj_database_url
 
