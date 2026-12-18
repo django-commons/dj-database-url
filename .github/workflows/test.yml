@@ -49,7 +49,7 @@ jobs:
 
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install uv and set the Python version
         uses: astral-sh/setup-uv@v7
