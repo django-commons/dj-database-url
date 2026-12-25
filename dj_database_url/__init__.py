@@ -243,6 +243,7 @@ def config(
     disable_server_side_cursors: bool = False,
     ssl_require: bool = False,
     test_options: dict[str, Any] | None = None,
+    pool: bool | dict[str, Any] | None = None,
 ) -> DBConfig:
     """Returns configured DATABASE dictionary from DATABASE_URL."""
     s = os.environ.get(env, default)
@@ -259,6 +260,7 @@ def config(
             disable_server_side_cursors,
             ssl_require,
             test_options,
+            pool,
         )
 
     return {}
@@ -272,6 +274,7 @@ def parse(
     disable_server_side_cursors: bool = False,
     ssl_require: bool = False,
     test_options: dict[str, Any] | None = None,
+    pool: bool | dict[str, Any] | None = None,
 ) -> DBConfig:
     """Parses a database URL and returns configured DATABASE dictionary."""
     settings = _convert_to_settings(
@@ -296,7 +299,16 @@ def parse(
             raise UnknownSchemeError(split_result.scheme)
         path = split_result.path[1:]
         query = urlparse.parse_qs(split_result.query)
-        options = {k: _parse_option_values(k, v) for k, v in query.items()}
+        options: dict[str, Any] = {}
+        pool_query_options: dict[str, Any] = {}
+        for k, v in query.items():
+            parsed_val = _parse_option_values(k, v)
+            if k.startswith("pool__") and len(k) > 6:
+                pool_query_options[k[6:]] = parsed_val
+            else:
+                options[k] = parsed_val
+        if pool_query_options:
+            options["pool"] = pool_query_options
         parsed_config: DBConfig = {
             "ENGINE": engine_obj.backend,
             "USER": urlparse.unquote(split_result.username or ""),
@@ -318,6 +330,13 @@ def parse(
     # Update the final config with any settings passed in explicitly.
     parsed_config["OPTIONS"].update(settings.pop("OPTIONS", {}))
     parsed_config.update(settings)
+
+    if pool is not None:
+        existing_pool = parsed_config["OPTIONS"].get("pool")
+        if isinstance(pool, dict) and isinstance(existing_pool, dict):
+            parsed_config["OPTIONS"]["pool"] = {**existing_pool, **pool}
+        else:
+            parsed_config["OPTIONS"]["pool"] = pool
 
     if ssl_require:
         _configure_ssl(parsed_config)

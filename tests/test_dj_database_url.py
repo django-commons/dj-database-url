@@ -911,6 +911,64 @@ class DatabaseTestSuite(unittest.TestCase):
 
         assert url["DISABLE_SERVER_SIDE_CURSORS"] is True
 
+    def test_pool_option_bool(self) -> None:
+        enabled = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db", pool=True
+        )
+        assert enabled["OPTIONS"] == {"pool": True}
+
+        disabled = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db", pool=False
+        )
+        assert disabled["OPTIONS"] == {"pool": False}
+
+    def test_pool_option_dict(self) -> None:
+        parsed = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db",
+            pool={"min_size": 2, "max_size": 4},
+        )
+        assert parsed["OPTIONS"] == {"pool": {"min_size": 2, "max_size": 4}}
+
+    def test_pool_option_config(self) -> None:
+        with mock.patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgres://user:password@localhost:5432/db"},
+        ):
+            assert dj_database_url.config(pool=True)["OPTIONS"] == {"pool": True}
+            assert dj_database_url.config(pool={"min_size": 2})["OPTIONS"] == {
+                "pool": {"min_size": 2}
+            }
+
+    def test_pool_option_query_params(self) -> None:
+        bool_parsed = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db?pool=true"
+        )
+        assert bool_parsed["OPTIONS"] == {"pool": True}
+
+        dict_parsed = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db?pool__min_size=2&pool__max_size=4"
+        )
+        assert dict_parsed["OPTIONS"] == {"pool": {"min_size": 2, "max_size": 4}}
+
+    def test_pool_option_query_and_kwarg_merge(self) -> None:
+        merged = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db?pool__min_size=2&pool__max_size=4",
+            pool={"max_size": 8, "timeout": 10},
+        )
+        assert merged["OPTIONS"] == {
+            "pool": {"min_size": 2, "max_size": 8, "timeout": 10}
+        }
+
+        overridden = dj_database_url.parse(
+            "postgres://user:password@localhost:5432/db?pool__min_size=2",
+            pool=False,
+        )
+        assert overridden["OPTIONS"] == {"pool": False}
+
+    def test_pool_option_default_none_omits_options(self) -> None:
+        parsed = dj_database_url.parse("postgres://user:password@localhost:5432/db")
+        assert "OPTIONS" not in parsed
+
 
 if __name__ == "__main__":
     unittest.main()

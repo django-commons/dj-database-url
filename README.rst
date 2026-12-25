@@ -142,6 +142,19 @@ default of ``False``. Enabling it is recommended if you set a non-zero
 .. |CONN_HEALTH_CHECKS setting| replace:: ``CONN_HEALTH_CHECKS`` setting
 __ https://docs.djangoproject.com/en/stable/ref/settings/#conn-health-checks
 
+``pool`` configures Django 5.1+ database connection pooling via
+``OPTIONS["pool"]``. Pass ``True``, ``False``, or a dictionary of pool options
+to ``config()`` or ``parse()``, or specify them in the URL query string using
+``?pool=true`` or ``pool__``-prefixed parameters::
+
+    DATABASES['default'] = dj_database_url.config(
+        default='postgres://user:password@localhost:5432/mydb?pool__min_size=2&pool__max_size=4',
+        pool={'timeout': 10},
+    )
+
+When both query parameters and an explicit ``pool`` dict are provided, the
+explicit dict values take precedence while preserving other query parameters.
+
 Strings passed to `dj_database_url` must be valid URLs; in
 particular, special characters must be url-encoded. The following url will raise
 a `ParseError`:
