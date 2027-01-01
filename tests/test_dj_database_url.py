@@ -895,6 +895,29 @@ class DatabaseTestSuite(unittest.TestCase):
         assert url['ENGINE'] == 'django.db.backends.sqlite3'
         assert url['HOST'] == 'foo.db'
 
+    def test_ssl_require_does_not_weaken_postgres_sslmode(self) -> None:
+        for mode in ("require", "verify-ca", "verify-full"):
+            url = dj_database_url.parse(f"postgres://user:password@host/dbname?sslmode={mode}", ssl_require=True)
+            assert url["OPTIONS"] == {"sslmode": mode}
+        for mode in ("disable", "allow", "prefer"):
+            url = dj_database_url.parse(f"postgres://user:password@host/dbname?sslmode={mode}", ssl_require=True)
+            assert url["OPTIONS"] == {"sslmode": "require"}
+
+    def test_ssl_require_does_not_weaken_mysql_ssl_mode(self) -> None:
+        for mode in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY"):
+            url = dj_database_url.parse(f"mysql://user:password@host/dbname?ssl_mode={mode}", ssl_require=True)
+            assert url["OPTIONS"] == {"ssl_mode": mode}
+        url = dj_database_url.parse("mysql://user:password@host/dbname?ssl_mode=PREFERRED", ssl_require=True)
+        assert url["OPTIONS"] == {"ssl_mode": "REQUIRED"}
+
+    def test_ssl_require_mssql_replaces_encrypt_no(self) -> None:
+        url = dj_database_url.parse("mssql://user:password@host/dbname?extra_params=TrustServerCertificate%3Dyes%3BEncrypt%3Dno", ssl_require=True)
+        assert url["OPTIONS"] == {"extra_params": "TrustServerCertificate=yes;Encrypt=yes"}
+
+    def test_ssl_require_mssql_encrypt_case_insensitive(self) -> None:
+        url = dj_database_url.parse("mssql://user:password@host/dbname?extra_params=encrypt%3Dyes", ssl_require=True)
+        assert url["OPTIONS"] == {"extra_params": "encrypt=yes"}
+
     def test_options_int_values(self) -> None:
         """Ensure that options with integer values are parsed correctly."""
         url = dj_database_url.parse(
