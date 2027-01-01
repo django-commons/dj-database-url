@@ -348,17 +348,37 @@ def _configure_ssl(parsed_config: DBConfig) -> None:
     assert "ENGINE" in parsed_config
     backend = parsed_config["ENGINE"]
 
+    # ssl_require only raises the floor: an explicit mode that already
+    # requires SSL (or verifies the certificate on top of that) in the URL
+    # must not be weakened back to plain "require".
     if backend in MYSQL_BACKENDS:
-        options["ssl_mode"] = "REQUIRED"
+        current_mode = options.get("ssl_mode")
+        if not (
+            isinstance(current_mode, str)
+            and current_mode.upper() in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
+        ):
+            options["ssl_mode"] = "REQUIRED"
     elif backend in POSTGRES_BACKENDS:
-        options["sslmode"] = "require"
+        current_mode = options.get("sslmode")
+        if not (
+            isinstance(current_mode, str)
+            and current_mode.lower() in ("require", "verify-ca", "verify-full")
+        ):
+            options["sslmode"] = "require"
     elif backend in MSSQL_BACKENDS:
         current_extra = options.get("extra_params", "")
-        if "Encrypt=yes" not in current_extra:
-            if current_extra:
-                options["extra_params"] = f"{current_extra};Encrypt=yes"
-            else:
-                options["extra_params"] = "Encrypt=yes"
+        if not isinstance(current_extra, str):
+            current_extra = ""
+        parts = [part for part in current_extra.split(";") if part.strip()]
+        for index, part in enumerate(parts):
+            key, _, value = part.partition("=")
+            if key.strip().lower() == "encrypt":
+                if value.strip().lower() not in ("yes", "true", "strict"):
+                    parts[index] = "Encrypt=yes"
+                break
+        else:
+            parts.append("Encrypt=yes")
+        options["extra_params"] = ";".join(parts)
 
 
 def _convert_to_settings(
