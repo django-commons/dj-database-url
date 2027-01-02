@@ -348,11 +348,20 @@ def _configure_ssl(parsed_config: DBConfig) -> None:
     assert "ENGINE" in parsed_config
     backend = parsed_config["ENGINE"]
 
-    # ssl_require only raises the floor: an explicit mode that already
-    # requires SSL (or verifies the certificate on top of that) in the URL
-    # must not be weakened back to plain "require".
+    # ssl_require must not weaken an explicit mode that already requires
+    # SSL (or verifies the certificate on top of that) back to plain
+    # "require". An explicit weaker mode contradicts ssl_require, so that
+    # combination is an error rather than silently overriding either side.
     if backend in MYSQL_BACKENDS:
         current_mode = options.get("ssl_mode")
+        if isinstance(current_mode, str) and current_mode.upper() in (
+            "DISABLED",
+            "PREFERRED",
+        ):
+            raise ValueError(
+                f"ssl_require=True conflicts with ssl_mode={current_mode!r} "
+                "in the database URL"
+            )
         if not (
             isinstance(current_mode, str)
             and current_mode.upper() in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
@@ -360,6 +369,15 @@ def _configure_ssl(parsed_config: DBConfig) -> None:
             options["ssl_mode"] = "REQUIRED"
     elif backend in POSTGRES_BACKENDS:
         current_mode = options.get("sslmode")
+        if isinstance(current_mode, str) and current_mode.lower() in (
+            "disable",
+            "allow",
+            "prefer",
+        ):
+            raise ValueError(
+                f"ssl_require=True conflicts with sslmode={current_mode!r} "
+                "in the database URL"
+            )
         if not (
             isinstance(current_mode, str)
             and current_mode.lower() in ("require", "verify-ca", "verify-full")
@@ -373,8 +391,16 @@ def _configure_ssl(parsed_config: DBConfig) -> None:
         for index, part in enumerate(parts):
             key, _, value = part.partition("=")
             if key.strip().lower() == "encrypt":
-                if value.strip().lower() not in ("yes", "true", "strict"):
-                    parts[index] = "Encrypt=yes"
+                if value.strip().lower() not in (
+                    "yes",
+                    "true",
+                    "strict",
+                    "mandatory",
+                ):
+                    raise ValueError(
+                        "ssl_require=True conflicts with "
+                        f"Encrypt={value.strip()!r} in the database URL"
+                    )
                 break
         else:
             parts.append("Encrypt=yes")

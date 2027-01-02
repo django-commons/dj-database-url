@@ -900,19 +900,20 @@ class DatabaseTestSuite(unittest.TestCase):
             url = dj_database_url.parse(f"postgres://user:password@host/dbname?sslmode={mode}", ssl_require=True)
             assert url["OPTIONS"] == {"sslmode": mode}
         for mode in ("disable", "allow", "prefer"):
-            url = dj_database_url.parse(f"postgres://user:password@host/dbname?sslmode={mode}", ssl_require=True)
-            assert url["OPTIONS"] == {"sslmode": "require"}
+            with self.assertRaisesRegex(ValueError, "ssl_require"):
+                dj_database_url.parse(f"postgres://user:password@host/dbname?sslmode={mode}", ssl_require=True)
 
     def test_ssl_require_does_not_weaken_mysql_ssl_mode(self) -> None:
         for mode in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY"):
             url = dj_database_url.parse(f"mysql://user:password@host/dbname?ssl_mode={mode}", ssl_require=True)
             assert url["OPTIONS"] == {"ssl_mode": mode}
-        url = dj_database_url.parse("mysql://user:password@host/dbname?ssl_mode=PREFERRED", ssl_require=True)
-        assert url["OPTIONS"] == {"ssl_mode": "REQUIRED"}
+        for mode in ("DISABLED", "PREFERRED"):
+            with self.assertRaisesRegex(ValueError, "ssl_require"):
+                dj_database_url.parse(f"mysql://user:password@host/dbname?ssl_mode={mode}", ssl_require=True)
 
-    def test_ssl_require_mssql_replaces_encrypt_no(self) -> None:
-        url = dj_database_url.parse("mssql://user:password@host/dbname?extra_params=TrustServerCertificate%3Dyes%3BEncrypt%3Dno", ssl_require=True)
-        assert url["OPTIONS"] == {"extra_params": "TrustServerCertificate=yes;Encrypt=yes"}
+    def test_ssl_require_mssql_encrypt_no_conflicts(self) -> None:
+        with self.assertRaisesRegex(ValueError, "ssl_require"):
+            dj_database_url.parse("mssql://user:password@host/dbname?extra_params=TrustServerCertificate%3Dyes%3BEncrypt%3Dno", ssl_require=True)
 
     def test_ssl_require_mssql_encrypt_case_insensitive(self) -> None:
         url = dj_database_url.parse("mssql://user:password@host/dbname?extra_params=encrypt%3Dyes", ssl_require=True)
